@@ -1,0 +1,232 @@
+---
+title: "Homework 4"
+author: "CFRM 420"
+date: "Due Friday, November 7 at 11:59pm"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+``` {r libraries, message=FALSE, echo=FALSE, warning=FALSE}
+library(quantmod)
+library(PerformanceAnalytics)
+```
+
+# Problem 1
+
+Use the following code to load the daily closing prices and log returns for the NVIDIA Corporation (NVDA) for the last 15 years.  
+
+``` {r prob1}
+nvda.data <- getSymbols("NVDA", auto.assign=FALSE, 
+                        from="2010-01-01", 
+                        to="2025-01-01")
+nvda.prices <- nvda.data$NVDA.Adjusted
+nvda.returns <- as.numeric(na.omit(Return.calculate(nvda.prices, 
+                                                    method="log")))
+nvda.prices <- as.numeric(nvda.prices)
+T <- length(nvda.returns)
+```
+
+In this problem, we will use a Gaussian white noise model to simulate NVIDIA returns and prices.  
+
+## Part a
+
+Calculate the sample mean $\mu$ and sample standard deviation $\sigma$ of the daily log returns for NVIDIA.  
+```{r}
+mu    <- mean(nvda.returns)
+sigma <- sd(nvda.returns)
+mu
+sigma
+```
+
+## Part b
+
+Let $R(t)\sim \textrm{GWN}(\mu, \sigma^2)$ be a Gaussian white noise process with the same mean and variance as you found above.  Simulate a path of length $T$ from this process using the function `rnorm`.  (That is, generate $R(1)$, $R(2)$, $\dotsc$, $R(T)$.)  Plot your simulated log returns alongside the historical NVIDIA log returns.  Are these plots similar?  Explain any notable similarities or differences.
+```{r}
+set.seed(123)
+Rsim <- rnorm(T, mean = mu, sd = sigma)
+
+op <- par(mfrow = c(2, 1), mar = c(3.5, 4, 2, 1))
+plot(nvda.returns, type = "l", main = "NVDA: Historical Daily Log Returns",
+     xlab = "t", ylab = "log return"); abline(h = 0, lty = 3)
+
+plot(Rsim, type = "l", main = "Gaussian White Noise: Simulated Log Returns",
+     xlab = "t", ylab = "log return"); abline(h = 0, lty = 3)
+par(op)
+
+```
+## Part c
+
+Use the log returns you simulated in the previous part to simulate the prices $P(t)$.  You should choose $P(0)$ to match the the first price in our data set (i.e., $P(0)$ should be equal to `nvda.prices[1]`).  Plot your simulated prices alongside the historical NVIDIA prices.  Are these plots similar?  Explain any notable similarities or differences.
+
+What is the final price, $P(T + 1)$?  Is this the same as the true price of NVIDIA on the final date of our data set?  Explain why the answer is unsurprising.
+```{r}
+P0   <- nvda.prices[1]
+Psim <- P0 * exp(cumsum(c(0, Rsim)))   # P(t) = P(0) * exp(sum_{s<=t} R(s))
+Phist <- nvda.prices
+
+plot(Phist, type = "l", lwd = 2, xlab = "t", ylab = "Price",
+     main = "NVDA: Historical vs Simulated Prices")
+lines(Psim, col = "blue")
+legend("topleft", c("Historical", "Simulated (GWN)"),
+       lwd = 2, col = c("black", "blue"), bty = "n")
+
+P_Tplus1_sim  <- tail(Psim, 1)
+P_Tplus1_true <- tail(Phist, 1)
+P_Tplus1_sim
+P_Tplus1_true
+
+```
+# Problem 2
+
+Consider a stock whose daily log returns follow a Gaussian white noise process $\{R(t)\}\sim\textrm{GWN}(0.02, 0.03^2)$.  Our goal in this process is to simulate the price $P(t)$ of this stock and estimate the expected price at time $T = 100$.  Assume that the current price $P(0) = 10$ is already known.  
+
+## Part a
+
+Using code similar to that from problem 1c, simulate a sample path of prices of length $101$.  That is, simulate $P(0)$, $P(1)$, $\dotsc$, $P(100)$.  
+
+Notice that the value of $P(100)$ changes each time you run this code.  That is because $P(100)$ is a random variable.  Approximate $\mathbb{E}[P(100)]$ by running your simulation $10$ times and averaging together the resulting values of $P(100)$.  
+```{r}
+P0 <- 10
+T <- 100
+mu <- 0.02
+sigma <- 0.03
+Nsim <- 10
+P_T_values <- numeric(Nsim)
+
+for (i in 1:Nsim) {
+  R <- rnorm(T, mean = mu, sd = sigma)
+  P <- P0 * exp(cumsum(c(0, R)))
+  P_T_values[i] <- tail(P, 1)
+  
+  if (i == 1) {  # only plot the first path
+    plot(P, type = "l", lwd = 2, main = "Sample Path of Simulated Prices (Run 1)",
+         xlab = "t", ylab = "P(t)")
+  }
+}
+
+E_P100_10 <- mean(P_T_values)
+E_P100_10
+
+```
+## Part b
+
+Repeat part a, but run your simulation $1,000$ times instead of only $10$.  
+```{r}
+Nsim <- 1000
+P_T_values <- numeric(Nsim)
+
+for (i in 1:Nsim) {
+  R <- rnorm(T, mean = mu, sd = sigma)
+  P_T_values[i] <- P0 * exp(sum(R))
+}
+
+E_P100_1000 <- mean(P_T_values)
+E_P100_1000
+
+```
+## Part c
+
+Repeat part a, but run your simulation $100,000$ times instead of only $10$.  
+```{r}
+Nsim <- 100000
+Rmat <- matrix(rnorm(T * Nsim, mean = mu, sd = sigma), nrow = T)
+sumR <- colSums(Rmat)
+P_T_values <- P0 * exp(sumR)
+
+E_P100_100000 <- mean(P_T_values)
+E_P100_100000
+```
+## Part d
+
+What is the true value of $\mathbb{E}[P(100)]$?  (We found the distribution of $P(T)$ for arbitrary $T$ in class, so this should be relatively easy.)  How do your results from the previous parts compare?  
+```{r}
+E_P100_true <- P0 * exp(T * mu + 0.5 * T * sigma^2)
+E_P100_true
+```
+As the number of simulations increased from 10 to 1,000 and then to 100,000, the estimated expected price \(E[P(100)]\) became steadily closer to the true theoretical value of about 77.29. With only 10 runs, the estimate (75.76) was noticeably lower due to random variation, but with 1,000 runs (77.44) and especially 100,000 runs (77.34), the results converged very closely to the true value. This demonstrates that increasing the number of simulations reduces sampling error and makes the Monte Carlo estimate more accurate, consistent with the Law of Large Numbers.
+
+# Problem 3
+
+Consider the same stock as in problem 2, whose daily log returns are $\{R(t)\}\sim\textrm{GWN}(0.02, 0.03^2)$  (All of the parameters are the same as in problem 2, including $P(0) = 10$.)
+
+Suppose that we want to purchase a vanilla European call option for a share of this stock with strike price $K = 80$ and maturity $T = 100$.  At time $T$, this option will have a value of 
+
+\begin{equation} \label{eq:option-payoff}
+V(T) = \left\{ \begin{array}{cc} 0 & P(T) \leq 80 \\ P(T) - 80 & P(T) > 80 \end{array} \right.
+\end{equation}
+
+(It's ok if you're unfamiliar with options.  All we need for this problem is the equation above.)  It is currently time $t = 0$, and so we do not yet know $P(T)$, which means that we don't know the value of the option.  In other words, $V(T)$ is a random variable.  
+
+In this problem, we will determine the expected value of this option.  
+
+## Part a
+
+Simulate the price of the stock $100,000$ times.  After each simulation, use equation \eqref{eq:option-payoff} to determine the simulated option value $V(T)$.  Average together all $100,000$ of these simulated values to approximate $\mathbb{E}[V(T)]$.  This is how much money we would expect to earn from our option at time $T$.  
+```{r}
+P0    <- 10
+K     <- 80
+T     <- 100
+mu    <- 0.02
+sigma <- 0.03
+r     <- 0.02045
+Nsim <- 100000
+Rmat <- matrix(rnorm(T * Nsim, mean = mu, sd = sigma), nrow = T)
+sumR <- colSums(Rmat)
+P_T  <- P0 * exp(sumR)
+V_T  <- pmax(P_T - K, 0)
+
+E_VT_hat <- mean(V_T)     
+SE_hat   <- sd(V_T) / sqrt(Nsim)  
+E_VT_hat
+SE_hat
+```
+
+## Part b
+
+We should probably not be willing to pay exactly $\mathbb{E}[V(T)]$ for the call option at time $t = 0$.  That's because we could make just as much money without any risk by investing in a treasury bond instead.  To account for this, we discount the value of the option based on the risk free interest rate $r$ and define the value of our option at time $t = 0$ as 
+
+\begin{equation*}
+V(0) = e^{-rT}\mathbb{E}[V(T)].
+\end{equation*}
+
+Assuming $r = 0.02045$, what is $V(0)$?  (This should be a very easy question - you have already done the hard work in the previous part.)
+
+**Note:** As a side note, we are cheating somewhat in this derivation.  For reasons beyond the scope of this course, we should set $\mu = r - \sigma^2 / 2$ in our simulations.  I have chosen the value of $r$ so that this is already true.
+
+```{r}
+V0_hat <- exp(-r * T) * E_VT_hat
+V0_hat
+```
+
+## Part c
+
+One can show that the exact value of this option is 
+
+\begin{equation*}
+V(0) = P(0)F_{Z}(d_1) - Ke^{-rT}F_Z(d_2)
+\end{equation*}
+
+where $F_{Z}$ is the standard normal cdf and 
+
+\begin{align*}
+d_1 &= \frac{\ln\left(P(0)/K\right) + (r + \sigma^2/2)T}{\sigma\sqrt{T}} \:\textrm{ and } \\
+d_2 &= \frac{\ln\left(P(0)/K\right) + (r - \sigma^2/2)T}{\sigma\sqrt{T}}
+\end{align*}
+
+(This is known as the Black-Scholes formula.)  Calculate the exact value of our option (using `pnorm` to evaluate $F_Z$).  How does it compare to your simulations?
+```{r}
+d1 <- (log(P0 / K) + (r + 0.5 * sigma^2) * T) / (sigma * sqrt(T))
+d2 <- (log(P0 / K) + (r - 0.5 * sigma^2) * T) / (sigma * sqrt(T))
+
+V0_exact <- P0 * pnorm(d1) - K * exp(-r * T) * pnorm(d2)
+E_VT_exact <- exp(r * T) * V0_exact  
+
+data.frame(
+  Quantity = c("E[V(T)]  (MC)", "E[V(T)]  (Exact)", "V(0)  (MC)", "V(0)  (Exact)"),
+  Value    = c(E_VT_hat, E_VT_exact, V0_hat, V0_exact)
+)
+```
+My Monte Carlo results closely match the Black–Scholes benchmark. From 100,000 simulated paths I obtained \(E[V(T)]_{\text{MC}} \approx 8.0568\) with an MC standard error of about 0.0484, while the exact value implied by Black–Scholes is \(E[V(T)]_{\text{Exact}} \approx 8.0844\). After discounting at \(r=0.02045\) for \(T=100\), I get \(V(0)_{\text{MC}} \approx 1.0424\) versus the closed-form \(V(0)_{\text{Exact}} \approx 1.0460\). The small differences are well within the expected sampling error, and the estimates tighten as the number of simulations grows, illustrating the Law of Large Numbers. Because the simulation uses \(\mu = r - \sigma^2/2\) (risk-neutral), discounting the simulated payoff lines up with the Black–Scholes price as theory predicts.

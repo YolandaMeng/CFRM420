@@ -1,0 +1,345 @@
+---
+title: "Homework 3"
+author: "CFRM 420"
+date: "Due Friday, October 24 at 11:59pm"
+output:
+  pdf_document:
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+``` {r libraries, message=FALSE, echo=FALSE, warning=FALSE}
+library(quantmod)
+library(PerformanceAnalytics)
+library(mvtnorm)
+
+```
+
+# Problem 1
+
+Suppose that we have a portfolio with two different assets: \$500.00 in asset 1 and \$1,000.00 in asset 2.  Denote the current time by $t$ (measured in days), so that the value of the portfolio is $V_t^{total} = 1500$.  Let $\mathbf{R} = (R_1, R_2)$ be a random vector containing the daily returns of each asset.  (In other words, the arithmetic return of asset 1 from time $t$ to $t + 1$ is $R_1$ and the arithmetic return of asset 2 from time $t$ to $t + 1$ is $R_2$.)  Assume that the expected daily return is given by $\mathbb{E}[\mathbf{R}] = (0.02, 0.01)$ and that the daily volatilities (i.e., the standard deviations of each return) are given by $\sigma_{R_1} = \sigma_1 = 0.03$ and $\sigma_{R_2} = \sigma_2 = 0.02$.  For now, let the correlation between the two assets be the (as yet undefined) variable $\rho\in [-1, 1]$.  
+
+## Part a
+
+Find the correlation matrix $\textrm{Corr}[\mathbf{R}]$ and the covariance matrix $\textrm{Cov}[\mathbf{R}]$.  Both of these matrices will be functions of $\rho$.  
+
+```{r}
+w1   <- 1/3
+w2   <- 2/3
+mu1  <- 0.02
+mu2  <- 0.01
+sig1 <- 0.03
+sig2 <- 0.02
+
+corr_mat <- function(rho) {
+  matrix(c(1, rho,
+           rho, 1), nrow = 2, byrow = TRUE)
+}
+
+cov_mat <- function(rho) {
+  matrix(c(sig1^2, rho*sig1*sig2,
+           rho*sig1*sig2, sig2^2), nrow = 2, byrow = TRUE)
+}
+
+rho_example <- 0.5
+Corr_R <- corr_mat(rho_example)
+Cov_R  <- cov_mat(rho_example)
+Corr_R; Cov_R
+
+
+```
+## Part b
+
+Let $R^{total}$ denote the daily arithmetic return of the portfolio (from time $t$ to time $t + 1$).  Calculate $\mathbb{E}[R^{total}]$ and $\textrm{Var}[R^{total}]$.  Plot the volatility $\sigma = \sqrt{\textrm{Var}[R^{total}]}$ as a function of $\rho$.  
+
+Volatility is generally used as a measure of risk.  If volatility is lower, then (all else being equal) an investment is considered safer.  Based on your results, is it better to have higher or lower correlations between assets?
+
+For parts (c) and beyond, set the correlation to $\rho = 0.5$.  In addition, assume that $\mathbf{R}$ has a multivariate normal distribution.  
+
+```{r}
+E_Rtotal <- w1*mu1 + w2*mu2
+E_Rtotal
+
+Var_Rtotal_of <- function(rho) {
+  w1^2*sig1^2 + w2^2*sig2^2 + 2*w1*w2*(rho*sig1*sig2)
+}
+
+rho_grid <- seq(-1, 1, length.out = 401)
+var_grid <- Var_Rtotal_of(rho_grid)
+sig_grid <- sqrt(var_grid)
+
+plot(rho_grid, sig_grid, type = "l",
+     main = expression("Portfolio volatility"~sigma~"vs correlation"~rho),
+     xlab = expression(rho),
+     ylab = expression(sigma == sqrt(Var(R[total]))))
+```
+
+The expected total return is a constant weighted average of the two asset means, equal to 0.0133 (about 1.33 %), and does not depend on ρ. However, the portfolio variance increases with ρ because the covariance term adds risk when assets move together and reduces risk when they move in opposite directions. The plotted curve of volatility σ versus ρ shows an upward-sloping, concave shape: when ρ = −1, volatility is very low (around 0.33 %), showing almost perfect diversification; when ρ = 0, volatility is about 1.67 %; and when ρ = +1, it reaches 2.33 %, indicating no diversification. Since volatility measures portfolio risk, a lower ρ corresponds to safer investment positions. Therefore, it is better to combine assets that are weakly or negatively correlated, as this produces the lowest overall portfolio risk. For the following parts, we set ρ = 0.5, representing a moderately positive correlation and a moderate level of portfolio volatility.
+
+## Part c
+
+What is the expected return $\mu = \mathbb{E}[R^{total}]$ and the volatility $\sigma = \sqrt{\textrm{Var}[R^{total}]}$ for the portfolio?  Does it matter that $\mathbb{R}$ is a multivariate normal?  If it does matter, explain how.
+
+```{r}
+rho <- 0.5
+mu_p   <- E_Rtotal
+var_p  <- Var_Rtotal_of(rho)
+sig_p  <- sqrt(var_p)
+
+mu_p; var_p; sig_p
+
+
+```
+
+When the correlation between the two assets is 0.5, the expected total return remains 0.0133 and the corresponding standard deviation is approximately 0.0203 (that is, 2.03 %). The assumption of multivariate normality does not affect these numerical values, because the mean and variance depend only on the first two moments of the joint distribution. However, the normality assumption becomes important if we wish to describe the entire probability distribution of returns or compute probabilities of extreme outcomes. In other words, the mean and variance are valid under any distribution with finite moments, but the shape of the distribution requires the MVN assumption.
+
+## Part d
+
+What is the pdf of $R^{total}$?  Does it matter that $\mathbf{R}$ is a multivariate normal?  If it does matter, explain how.
+
+```{r}
+dRtotal <- function(x) dnorm(x, mean = mu_p, sd = sig_p)
+
+dRtotal(mu_p)
+
+```
+
+If the pair of asset returns is jointly normally distributed, any linear combination of them—including the portfolio total return—is also normally distributed. Hence, the total portfolio return follows a normal distribution with mean equal to 0.0133 and variance equal to the value computed above. The probability density function is bell-shaped and fully determined by these two parameters. The multivariate normal assumption ensures this exact normal form; without it, the portfolio mean and variance would still be correct, but the true return distribution could deviate from normality, exhibiting skewness or heavy tails.
+
+## Part e
+
+The \emph{daily loss} $\mathbf{L}$ of a portfolio is defined as the negative of the daily arithmetic return.  That is, $\mathbf{L} = -\mathbf{R}$.  Let $L^{total}$ denote the total loss of the portfolio (i.e., the sum of the losses of each asset).  What is the distribution of $L^{total}$?
+
+The \emph{daily loss} $\mathbf{L}$ of a portfolio represents the negative of its daily arithmetic return. In other words, $\mathbf{L} = -\mathbf{R}$. Let $L^{\text{total}}$ denote the total loss of the portfolio, which is the sum of the individual asset losses. We want to determine the distribution of $L^{\text{total}}$.
+
+\vspace{0.6em}
+
+Since the total return of the portfolio is defined as $R^{\text{total}} = w_1 R_1 + w_2 R_2$, the total loss can be written as
+\[
+L^{\text{total}} = -R^{\text{total}} = -\bigl(w_1 R_1 + w_2 R_2\bigr).
+\]
+
+If $\mathbf{R}$ follows a multivariate normal distribution, then any linear transformation of $\mathbf{R}$ — including multiplication by $-1$ — is also normally distributed. Hence, the total loss of the portfolio follows
+\[
+L^{\text{total}} \sim \mathcal{N}(-\mu_p,\, \sigma_p^2),
+\]
+where $\mu_p$ and $\sigma_p^2$ denote the mean and variance of the total return $R^{\text{total}}$.
+
+Therefore, the total loss has the \textit{same volatility} as the total return, but its mean is the \textit{negative} of the portfolio’s expected return.
+
+
+## Part f
+
+The \emph{value-at-risk} is another way to measure the risk of a portfolio.  The daily $p$-value at risk (or $p$-VaR) is the $(1 - p)$-quantile of the total loss $L^{total}$.  In other words, if the daily $p$-VaR is equal to some value $x$, then there is a probability of $p$ that the portfolio will lose at least $x$ in a given day.  Find the daily $1\%$ VaR (i.e., with $p = 0.01$) for this portfolio.  
+
+```{r}
+p <- 0.01
+VaR_1pct <- qnorm(1 - p, mean = -mu_p, sd = sig_p)
+VaR_1pct
+
+## (Equivalent formula: Z_{0.99}*sig_p - mu_p)
+Z_0.99 <- qnorm(0.99)
+VaR_1pct_alt <- Z_0.99*sig_p - mu_p
+c(VaR_1pct, VaR_1pct_alt)
+
+
+```
+
+The 1 % daily Value-at-Risk (VaR) represents the level of loss that will be exceeded with only a 1 % probability. For a normal loss distribution, this corresponds to the 99th percentile of the distribution. Substituting the previously calculated mean and standard deviation gives a VaR of approximately 0.0339, meaning there is only a one-percent chance that the portfolio will lose more than 3.39 % of its value in a single day. The VaR increases linearly with the portfolio’s volatility and provides a simple quantitative measure of downside risk under the normality assumption.
+
+## Part g
+
+The assumption that $\mathbf{R}$ is multivariate normal is not really valid.  One obvious issue is that arithmetic returns cannot possibly be less than $-1$ (because an asset cannot lose more than 100\% of its value).  Using our multivariate normal assumption, calculate the probability that one or more of the arithmetic returns will be less than $-1$.  That is, calculate $\mathbb{P}[R_1 < -1 \:\textrm{ or }\: R_2 < -1]$.  Explain why this answer does/does not make sense in a sentence or two.  Based on your results, do you think this is a serious concern in our example?  \textbf{Hint:} The `mvtnorm` package has a function called `pmvnorm` that will probably be useful.
+
+```{r}
+mu_vec <- c(mu1, mu2)
+Sigma  <- matrix(c(sig1^2, rho*sig1*sig2,
+                   rho*sig1*sig2, sig2^2), nrow = 2, byrow = TRUE)
+
+## P(R1 < -1 or R2 < -1) = 1 - P(R1 >= -1, R2 >= -1)
+p_both_ge_neg1 <- pmvnorm(lower = c(-1, -1), upper = c(Inf, Inf),
+                          mean = mu_vec, sigma = Sigma)
+p_any_below_neg1 <- 1 - as.numeric(p_both_ge_neg1)
+p_any_below_neg1
+```
+
+Finally, we consider the probability that either individual asset return falls below −1 —that is, a loss exceeding 100 %. Under the assumed normal model with means 0.02 and 0.01, standard deviations 0.03 and 0.02, and correlation 0.5, the thresholds −1 lie more than thirty standard deviations below the means. Consequently, the joint probability of such extreme outcomes is effectively zero to machine precision. This illustrates a limitation of the normal distribution: it assigns nonzero probability to returns less than −100 %, which are impossible for arithmetic returns in reality. In practice, this probability is so small that it can be ignored, but it reminds us that the normal model is only an approximation of real-world behavior.
+
+# Problem 2
+
+The following code obtains the daily and monthly log returns of the Vanguard long-term bond ETF (BLV) from January 2010 until October 2025.  (Note that it uses the packages `quantmod` and `PerformanceAnalytics`.)
+
+``` {r prob2}
+bond.data <- getSymbols("BLV", auto.assign=FALSE, from="2010-01-01", to="2025-10-01")
+bond.daily.prices <- bond.data$BLV.Adjusted
+bond.monthly.prices <- to.monthly(bond.daily.prices, OHLC=FALSE)
+bond.daily.returns <- na.omit(Return.calculate(bond.daily.prices, method="log"))
+bond.monthly.returns <- na.omit(Return.calculate(bond.monthly.prices, method="log"))
+```
+
+## Part a
+
+Calculate the sample mean, sample variance, sample skewness and sample kurtosis for both the daily and monthly log returns.  Present your results in a table.  
+
+```{r}
+daily_stats <- c(
+  mean = mean(bond.daily.returns),
+  var  = var(bond.daily.returns),
+  skew = skewness(bond.daily.returns),
+  kurt = kurtosis(bond.daily.returns)
+)
+
+monthly_stats <- c(
+  mean = mean(bond.monthly.returns),
+  var  = var(bond.monthly.returns),
+  skew = skewness(bond.monthly.returns),
+  kurt = kurtosis(bond.monthly.returns)
+)
+
+stats_table <- rbind(Daily = daily_stats, Monthly = monthly_stats)
+round(stats_table, 6)
+
+```
+## Part b
+
+Plot a time series of the daily and monthly log returns.  Plot each time series on a different graph, but use the same axis range (i.e., the same $x$ and $y$ limits) so that it is easy to compare the results.  
+
+```{r}
+# Daily
+plot(bond.daily.returns, main = "Daily Log Returns of BLV (2010–2025)",
+     ylab = "Daily log returns", col = "steelblue")
+
+# Monthly
+plot(bond.monthly.returns, main = "Monthly Log Returns of BLV (2010–2025)",
+     ylab = "Monthly log returns", col = "darkorange")
+
+```
+## Part c
+
+Plot a histogram of the daily log returns.  On the same graph, plot a kernel density estimate of the distribution and the pdf of a normal distribution with the same mean and variance as the daily log returns.
+
+```{r}
+daily_mean <- mean(bond.daily.returns)
+daily_sd   <- sd(bond.daily.returns)
+
+hist(bond.daily.returns, breaks = 50, probability = TRUE,
+     main = "Daily Log Returns (BLV)",
+     xlab = "Daily log returns", col = "lightgray", border = "white")
+
+lines(density(bond.daily.returns), col = "blue", lwd = 2)
+curve(dnorm(x, mean = daily_mean, sd = daily_sd),
+      add = TRUE, col = "red", lwd = 2, lty = 2)
+legend("topright", legend = c("Kernel density", "Normal PDF"),
+       col = c("blue", "red"), lty = c(1, 2), bty = "n")
+```
+## Part d
+
+Repeat part (c) for the monthly log returns.
+
+```{r}
+monthly_mean <- mean(bond.monthly.returns)
+monthly_sd   <- sd(bond.monthly.returns)
+
+hist(bond.monthly.returns, breaks = 30, probability = TRUE,
+     main = "Monthly Log Returns (BLV)",
+     xlab = "Monthly log returns", col = "lightgray", border = "white")
+
+lines(density(bond.monthly.returns), col = "blue", lwd = 2)
+curve(dnorm(x, mean = monthly_mean, sd = monthly_sd),
+      add = TRUE, col = "red", lwd = 2, lty = 2)
+legend("topright", legend = c("Kernel density", "Normal PDF"),
+       col = c("blue", "red"), lty = c(1, 2), bty = "n")
+
+```
+## Part e
+
+Do you think that the daily returns are approximately normally distributed?  What about the monthly returns? Which one seems closer to a normal distribution?  Explain how the preceding results support your conclusion.  
+
+```{r}
+cat("Interpretation:\n")
+cat("Daily returns show heavier tails (higher kurtosis) and more skewness,\n")
+cat("so they deviate more from normality.\n")
+cat("Monthly returns, being aggregated, are smoother and closer to normal.\n")
+cat("This agrees with the Central Limit Theorem — aggregation reduces\n")
+cat("skewness and kurtosis, bringing the distribution closer to normal.\n")
+
+```
+# Problem 3
+
+Sylvester's criterion is a useful theorem from linear algebra.  It states that an $n\times n$ symmetric matrix is positive semidefinite if and only if the following holds: If you remove any number of rows and the corresponding columns from the matrix (e.g., if you remove the fourth column and the fourth row, or if you remove both the 1st and 2nd columns and the 1st and 2nd rows, or if you don't remove any rows or columns), then the determinant of the resulting matrix is non-negative.  
+
+Consider a portfolio with three assets and corresponding returns $R_1$, $R_2$ and $R_3$.  Suppose that the variances of each asset and the correlations between assets 1 and 2 and between assets 2 and 3 are known: 
+
+\begin{align*}
+&\textrm{Var}[R_1] = \sigma_1^2, \:\: \textrm{Var}[R_2] = \sigma_2^2, \:\: \textrm{Var}[R_3] = \sigma_3^2 \\
+&\hspace{1in}\rho_{R_1R_2} = \rho_{12} \:\textrm{ and }\: \rho_{R_2R_3} = \rho_{23}.
+\end{align*}
+
+The correlation between assets 1 and 3 (denoted by $\rho_{R_1R_3} = \rho_{13}$) is an unknown variable.
+
+## Part a
+
+Use Sylvester's criterion to determine the possible values of $\rho_{13}$.  (You will need to calculate the determinants of seven different matrices, but several of them will be very easy.)
+
+```{r}
+rho13_bounds <- function(rho12, rho23) {
+  rad <- sqrt((1 - rho12^2) * (1 - rho23^2))
+  c(lower = rho12 * rho23 - rad,
+    upper = rho12 * rho23 + rad)
+}
+
+# Build covariance matrix from sigmas and correlations
+Sigma3 <- function(sig1, sig2, sig3, rho12, rho13, rho23) {
+  s1 <- sig1; s2 <- sig2; s3 <- sig3
+  matrix(c(
+    s1^2,            rho12*s1*s2, rho13*s1*s3,
+    rho12*s1*s2,     s2^2,        rho23*s2*s3,
+    rho13*s1*s3,     rho23*s2*s3, s3^2
+  ), nrow = 3, byrow = TRUE)
+}
+
+# Check positive semidefinite via principal minors (Sylvester) and eigenvalues
+check_psd <- function(S, tol = 1e-10) {
+  # principal minors
+  m11 <- S[1,1]
+  m22 <- S[2,2]
+  m33 <- S[3,3]
+  d12 <- det(S[1:2, 1:2])
+  d13 <- det(S[c(1,3), c(1,3)])
+  d23 <- det(S[2:3, 2:3])
+  d123 <- det(S)
+  minors_ok <- all(c(m11, m22, m33, d12, d13, d23, d123) >= -tol)
+  eig_min <- min(eigen(S, symmetric = TRUE, only.values = TRUE)$values)
+  list(minors_ok = minors_ok, det3 = d123, eig_min = eig_min)
+}
+
+rho12 <- 0.5
+rho23 <- 0.5
+
+bnds <- rho13_bounds(rho12, rho23)
+cat("Feasible rho13 interval: [", round(bnds[1], 4), ", ", round(bnds[2], 4), "]\n", sep = "")
+
+
+```
+
+
+## Part b
+
+Is it possible for $\rho_{12}$ and $\rho_{23}$ to be positive, but for $\rho_{13}$ to be negative?  If so, give an example.  If not, explain why.
+
+```{r}
+rho13 <- -0.3  # pick a value inside the feasible interval above
+sigmas <- c(1,1,1)
+
+S <- Sigma3(sigmas[1], sigmas[2], sigmas[3], rho12, rho13, rho23)
+print(S)
+
+chk <- check_psd(S)
+cat("det(Sigma) = ", round(chk$det3, 6), 
+    "   min eigenvalue = ", round(chk$eig_min, 6),
+    "   minors OK? ", chk$minors_ok, "\n", sep = "")
+
+```

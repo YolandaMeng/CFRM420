@@ -1,0 +1,417 @@
+---
+title: "Homework 5"
+author: "CFRM 420"
+date: "Due Friday, November 14 at 11:59pm"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+``` {r libraries, message=FALSE, echo=FALSE, warning=FALSE}
+library(quantmod)
+library(PerformanceAnalytics)
+```
+
+# Problem 1
+
+Let $U_1$, $\dotsc$, $U_N$ be i.i.d. samples of the uniformly distributed random variable $U\sim\textrm{Uniform}(0, \theta)$.  The pdf of this random variable is 
+
+\begin{equation*}
+f_U(u) = \left\{ \begin{array}{cc} 1/\theta & 0 \leq x \leq \theta \\ 0 & \textrm{otherwise} \end{array} \right.
+\end{equation*}
+
+It is easy to check that $\mathbb{E}[U] = \theta / 2$, which means that $\theta = 2\mathbb{E}[U]$.  The plug-it-in principle therefore suggests the following estimator for $\theta$:
+
+\begin{equation*}
+\hat{\theta}_N = \frac{2}{N}\sum_{i = 1}^{N}U_i.
+\end{equation*}
+
+## Part a
+
+Calculate the bias of $\hat{\theta}_N$.
+
+We compute the expectation of $\hat{\theta}_N$:
+
+\[
+\mathbb{E}[\hat{\theta}_N]
+= \mathbb{E}\!\left[ \frac{2}{N} \sum_{i=1}^N U_i \right]
+= \frac{2}{N} \sum_{i=1}^N \mathbb{E}[U_i]
+= \frac{2}{N} \cdot N \cdot \frac{\theta}{2}
+= \theta.
+\]
+
+Therefore,
+
+\[
+\text{Bias}(\hat{\theta}_N)
+= \mathbb{E}[\hat{\theta}_N] - \theta
+= 0,
+\]
+
+so the estimator is **unbiased**.
+
+## Part b
+
+Calculate the standard error of $\hat{\theta}_N$.
+
+For a $\mathrm{Uniform}(0,\theta)$ variable,
+
+\[
+\mathrm{Var}(U) = \frac{\theta^2}{12}.
+\]
+
+Since $\hat{\theta}_N = 2\bar{U}$, we use $\mathrm{Var}(\bar{U}) = \mathrm{Var}(U)/N$:
+
+\[
+\mathrm{Var}(\hat{\theta}_N)
+= 4\,\mathrm{Var}(\bar{U})
+= 4 \cdot \frac{\theta^2}{12N}
+= \frac{\theta^2}{3N}.
+\]
+
+Thus, the standard error is:
+
+\[
+\mathrm{SE}(\hat{\theta}_N)
+= \sqrt{\mathrm{Var}(\hat{\theta}_N)}
+= \frac{\theta}{\sqrt{3N}}.
+\]
+
+
+## Part c
+
+Calculate the mean-squared-error and root-mean-squared error of $\hat{\theta}_N$ and show that this estimator is consistent.  
+
+Because the estimator is unbiased:
+
+\[
+\mathrm{MSE}(\hat{\theta}_N)
+= \mathbb{E}[(\hat{\theta}_N - \theta)^2]
+= \mathrm{Var}(\hat{\theta}_N)
+= \frac{\theta^2}{3N}.
+\]
+
+The RMSE is:
+
+\[
+\mathrm{RMSE}(\hat{\theta}_N)
+= \sqrt{\mathrm{MSE}(\hat{\theta}_N)}
+= \frac{\theta}{\sqrt{3N}}.
+\]
+
+Since both MSE and RMSE go to 0 as $N \to \infty$, we conclude:
+
+\[
+\hat{\theta}_N \xrightarrow{p} \theta,
+\]
+
+so the estimator is **consistent**.
+
+## Part d
+
+Suppose that we obtain 4 samples of $U$ and get the following data:
+
+\begin{equation*}
+u_1 = 1, \: u_2 = 1, \: u_3 = 2, \: u_4 = 9.
+\end{equation*}
+
+What is the resulting point estimate of $\theta$?  What is wrong with this answer?
+
+Given
+
+\[
+u_1 = 1,\quad u_2 = 1,\quad u_3 = 2,\quad u_4 = 9,
+\]
+
+the sample mean is
+
+\[
+\bar{u} = \frac{1 + 1 + 2 + 9}{4} = 3.25.
+\]
+
+Thus,
+
+\[
+\hat{\theta}_4 
+= 2\bar{u} 
+= 2 \times 3.25 
+= 6.5.
+\]
+
+However, this estimate cannot be correct because the sample contains a value $9$, which is **greater than** the estimate $6.5$. For a uniform distribution on $[0,\theta]$, we must have
+
+\[
+\theta \ge \max\{U_i\}.
+\]
+
+Therefore, the method-of-moments estimator fails here because it can produce impossible values when there is a large sample observation.
+
+# Problem 2
+
+Let $X_1$, $\dotsc$, $X_N$ be i.i.d. samples of $X\sim\textrm{Norm}(\mu, \sigma^2)$ with $\mu = 1$ and $\sigma^2 = 4$.  Let 
+
+\begin{equation*}
+\hat{\sigma}_N^2 = \frac{1}{N - 1}\sum_{i = 1}^{N}\left(X_i - \hat{\mu}_N\right)^2
+\end{equation*}
+
+denote the usual unbiased sample variance estimator.  In this problem, you will use Monte Carlo simulation to investigate the distribution of this estimator.  
+
+## Part a
+
+Let $N = 10$ and simulate $X_1$, $\dotsc$, $X_N$ with the `rnorm` function.  Calculate the sample variance $\hat{\sigma}_N^2$.  Repeat this process $10,000$ times (that is, simulate $10,000$ data sets, each with 10 data points, and calculate the sample variance of each of these data sets).  Plot a histogram (normalized so that the area under the curve is 1) and a kernel density estimate of your $10,000$ sample variances.  In addition, compute the standard deviation of these $10,000$ sample variances.  That is, calculate $\hat{\textrm{se}}\left[\hat{\sigma}_N^2\right]$.
+
+```{r}
+set.seed(123)
+
+simulate_s2 <- function(N, B = 10000, mu = 1, sigma2 = 4) {
+  sigma <- sqrt(sigma2)
+  Xmat  <- matrix(rnorm(N * B, mean = mu, sd = sigma), nrow = N)
+  s2_vec <- apply(Xmat, 2, var)
+  s2_vec
+}
+```
+
+```{r}
+N <- 10
+s2_10 <- simulate_s2(N)
+
+mean_s2_10 <- mean(s2_10)
+sehat_s2_10 <- sd(s2_10)
+
+mean_s2_10
+sehat_s2_10
+
+hist(s2_10,
+     breaks = 50,
+     probability = TRUE,
+     main = expression(hat(sigma)[10]^2 ~ "(N = 10)"),
+     xlab  = expression(hat(sigma)[10]^2))
+lines(density(s2_10), lwd = 2)
+```
+## Part b
+
+Repeat part (a) with $N = 20$.
+```{r}
+N <- 20
+s2_20 <- simulate_s2(N)
+
+mean_s2_20  <- mean(s2_20)
+sehat_s2_20 <- sd(s2_20)
+
+mean_s2_20
+sehat_s2_20
+
+hist(s2_20,
+     breaks = 50,
+     probability = TRUE,
+     main = expression(hat(sigma)[20]^2 ~ "(N = 20)"),
+     xlab  = expression(hat(sigma)[20]^2))
+lines(density(s2_20), lwd = 2)
+```
+
+## Part c
+
+Repeat part (a) with $N = 100$.
+
+```{r}
+N <- 100
+s2_100 <- simulate_s2(N)
+
+mean_s2_100  <- mean(s2_100)
+sehat_s2_100 <- sd(s2_100)
+
+mean_s2_100
+sehat_s2_100
+
+hist(s2_100,
+     breaks = 50,
+     probability = TRUE,
+     main = expression(hat(sigma)[100]^2 ~ "(N = 100)"),
+     xlab  = expression(hat(sigma)[100]^2))
+lines(density(s2_100), lwd = 2)
+```
+
+## Part d
+
+Repeat part (a) with $N = 1,000$.
+```{r}
+N <- 1000
+s2_1000 <- simulate_s2(N)
+
+mean_s2_1000  <- mean(s2_1000)
+sehat_s2_1000 <- sd(s2_1000)
+
+mean_s2_1000
+sehat_s2_1000
+
+hist(s2_1000,
+     breaks = 50,
+     probability = TRUE,
+     main = expression(hat(sigma)[1000]^2 ~ "(N = 1000)"),
+     xlab  = expression(hat(sigma)[1000]^2))
+lines(density(s2_1000), lwd = 2)
+```
+
+## Part e
+
+Describe how the distribution of $\hat{\sigma}_N^2$ changes as you vary $N$.  Does $\hat{\sigma}_N^2$ appear to be normally distributed?  Does the distribution of $\hat{\sigma}_N^2$ appear to be symmetrical?  How does the standard error appear to change as $N$ increases?  Does $\hat{\sigma}_N^2$ appear to be asymptotically normal?  
+
+```{r}
+data.frame(
+  N   = c(10, 20, 100, 1000),
+  mean = c(mean_s2_10,  mean_s2_20,  mean_s2_100,  mean_s2_1000),
+  se   = c(sehat_s2_10, sehat_s2_20, sehat_s2_100, sehat_s2_1000)
+)
+```
+
+As $N$ increases from $10$ to $20$, $100$, and $1{,}000$, the distribution of $\hat{\sigma}_N^2$ becomes more concentrated around the true variance $\sigma^2 = 4$, and the estimated standard error $\hat{\mathrm{se}}[\hat{\sigma}_N^2]$ decreases.  The histograms evolve from a noticeably right–skewed shape (for $N=10$) to a much more symmetric, bell–shaped distribution (for $N=100$ and especially $N=1{,}000$).
+
+These patterns agree with the exact theory: for a normal sample,
+\[
+\frac{(N-1)\hat{\sigma}_N^2}{\sigma^2} \sim \chi^2_{N-1},
+\]
+so $\hat{\sigma}_N^2$ is unbiased with
+\[
+\mathbb{E}[\hat{\sigma}_N^2] = \sigma^2, 
+\qquad
+\mathrm{Var}(\hat{\sigma}_N^2) = \frac{2\sigma^4}{N-1}.
+\]
+As $N$ grows, the chi-square distribution with $N-1$ degrees of freedom becomes more nearly normal and its variance shrinks, so $\hat{\sigma}_N^2$ is both unbiased and asymptotically normal, with variance going to $0$ as $N \to \infty$.
+
+
+# Problem 3
+
+Suppose that $X_1$, $\dotsc$, $X_N$ are i.i.d. samples of $X\sim\textrm{Exponential}(\theta)$, where $\theta > 0$ is a rate parameter.  The pdf of this distribution is 
+
+\begin{equation*}
+f_X(x;\;\theta) = \left\{ \begin{array}{cc} \theta e^{-\theta x} & x > 0 \\ 0 & \textrm{otherwise} \end{array} \right.
+\end{equation*}
+
+In this problem you will use maximum likelihood estimation to approximate $\theta$.  
+
+## Part a
+
+What is the likelihood function $\mathcal{L}(\theta;\; \mathbf{x})$?
+
+Because the $X_i$ are i.i.d., the joint pdf is the product of the individual pdfs:
+\[
+\mathcal{L}(\theta; \mathbf{x})
+= \prod_{i=1}^N f_X(x_i;\theta)
+= \prod_{i=1}^N \theta e^{-\theta x_i}
+= \theta^N \exp\!\left(-\theta \sum_{i=1}^N x_i\right),
+\quad \theta > 0.
+\]
+
+This is the likelihood function for $\theta$ given the data $\mathbf{x}$.
+
+## Part b
+
+What is the log-likelihood function $\ell(\theta;\; \mathbf{x})$?
+
+The log-likelihood function is
+\[
+\ell(\theta; \mathbf{x})
+= \log \mathcal{L}(\theta;\mathbf{x})
+= \log\!\left(\theta^N e^{-\theta \sum x_i}\right)
+= N \log \theta - \theta \sum_{i=1}^N x_i.
+\]
+## Part c
+
+Calculate the maximum likelihood estimator of $\theta$ by finding $\partial\ell/\partial\theta$ and setting it equal to zero.  
+
+To find the MLE, differentiate the log-likelihood with respect to $\theta$ and set it equal to zero:
+\[
+\frac{\partial \ell}{\partial \theta}
+= \frac{N}{\theta} - \sum_{i=1}^N x_i.
+\]
+Set this derivative to zero:
+\[
+\frac{N}{\theta} - \sum_{i=1}^N x_i = 0
+\quad\Rightarrow\quad
+\frac{N}{\theta} = \sum_{i=1}^N x_i
+\quad\Rightarrow\quad
+\hat{\theta}_N = \frac{N}{\sum_{i=1}^N x_i}.
+\]
+Noting that $\bar{X} = \frac{1}{N}\sum_{i=1}^N x_i$, we can write
+\[
+\hat{\theta}_N = \frac{1}{\bar{X}}.
+\]
+
+To check that this is indeed a maximum, we compute the second derivative:
+\[
+\frac{\partial^2 \ell}{\partial \theta^2}
+= -\frac{N}{\theta^2} < 0
+\quad\text{for all }\theta>0,
+\]
+so $\hat{\theta}_N$ is the unique maximizer of the log-likelihood.
+
+## Part d
+
+Calculate the estimated standard error $\hat{\textrm{se}}\left[\hat{\theta}_N\right]$.
+
+For a single exponential observation, the log-likelihood is
+\[
+\ell_1(\theta; x) = \log \theta - \theta x,
+\]
+so
+\[
+\frac{\partial^2 \ell_1}{\partial \theta^2}
+= -\frac{1}{\theta^2}.
+\]
+The Fisher information for one observation is
+\[
+\mathcal{I}_1(\theta)
+= -\mathbb{E}\!\left[\frac{\partial^2 \ell_1}{\partial \theta^2}\right]
+= \frac{1}{\theta^2}.
+\]
+For $N$ i.i.d. observations, the total information is
+\[
+\mathcal{I}_N(\theta) = N \mathcal{I}_1(\theta) = \frac{N}{\theta^2}.
+\]
+
+The asymptotic variance of the MLE is
+\[
+\mathrm{Var}(\hat{\theta}_N)
+\approx \frac{1}{\mathcal{I}_N(\theta)} = \frac{\theta^2}{N}.
+\]
+Therefore, the standard error is approximately
+\[
+\mathrm{se}(\hat{\theta}_N)
+\approx \frac{\theta}{\sqrt{N}}.
+\]
+
+Using the plug–in principle (replace $\theta$ by $\hat{\theta}_N$), the **estimated** standard error is
+\[
+\hat{\mathrm{se}}\bigl[\hat{\theta}_N\bigr]
+= \frac{\hat{\theta}_N}{\sqrt{N}}.
+\]
+
+## Part e
+
+Assuming that $\hat{\theta}_N\sim\textrm{Norm}(\hat{\theta}_N,\, \hat{\textrm{se}}\left[\hat{\theta}_N\right]^2)$ (which is approximately true for large $N$), find a 95\% confidence interval for $\hat{\theta}_N$.
+
+For large $N$, the MLE is approximately normal:
+\[
+\hat{\theta}_N \approx \mathrm{Norm}\!\left(\theta,\; \frac{\theta^2}{N}\right).
+\]
+Replacing $\theta$ with $\hat{\theta}_N$ in the variance gives
+\[
+\hat{\theta}_N \approx \mathrm{Norm}\!\left(\hat{\theta}_N,\; \frac{\hat{\theta}_N^2}{N}\right).
+\]
+
+A 95\% approximate confidence interval is then
+\[
+\hat{\theta}_N \pm z_{0.975} \cdot \hat{\mathrm{se}}\bigl[\hat{\theta}_N\bigr]
+= \hat{\theta}_N \pm 1.96 \cdot \frac{\hat{\theta}_N}{\sqrt{N}}.
+\]
+
+Equivalently, the 95\% CI can be written as
+\[
+\left(
+\hat{\theta}_N\left(1 - \frac{1.96}{\sqrt{N}}\right),
+\;
+\hat{\theta}_N\left(1 + \frac{1.96}{\sqrt{N}}\right)
+\right).
+\]
